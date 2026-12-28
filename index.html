@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Matrix mechanics and ladder operators of the quantum harmonic oscillator, visualized.">
+<title>Matrix Mechanics · Quantum Harmonic Oscillator</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<style>
+:root{--bg:#0e1117;--indigo:#4B0082;--orchid:#BA55D3;--cyan:#38bdf8;--slate:#2a3242;--muted:#8b95a9;--ink:#e8eaf0;--glass:rgba(24,29,41,.62)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:radial-gradient(ellipse at 20% 0,#171326 0,var(--bg) 55%);background-color:var(--bg);color:var(--ink);font:14px/1.45 system-ui,sans-serif;display:flex;flex-direction:column}
+main{flex:1;min-height:0;display:grid;grid-template-columns:2fr 3fr;gap:12px;padding:12px}
+section{min-height:0;min-width:0;display:flex;flex-direction:column;gap:10px}
+.card{background:var(--glass);border:1px solid rgba(186,85,211,.18);border-radius:14px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:10px 14px}
+.title{font:italic 15px "KaTeX_Main",Georgia,serif;color:var(--muted)}
+#hud{font-size:13px;min-height:150px;overflow-x:auto}
+#hud .row{margin-top:5px;white-space:nowrap}
+.min{color:var(--cyan);text-shadow:0 0 10px rgba(56,189,248,.7)}
+.grow{flex:1;min-height:0;display:flex;flex-direction:column}
+.wrap{flex:1;min-height:0;position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#bars{height:128px;flex:none}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
+button{background:rgba(255,255,255,.03);color:var(--ink);border:1px solid var(--slate);border-radius:8px;padding:5px 11px;cursor:pointer;font:inherit}
+button:hover{border-color:var(--orchid)}
+button.on{background:var(--indigo);border-color:var(--orchid)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--cyan)}
+#readout{height:20px;color:var(--muted);font:12px ui-monospace,monospace;text-align:center}
+footer{margin:0 12px 12px;display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center}
+footer .group{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+input[type=range]{accent-color:var(--orchid)}
+@media(max-width:820px){
+  body{height:auto}
+  main{grid-template-columns:1fr}
+  #matrixCard .wrap{height:340px;flex:none}
+  #wellCard .wrap{height:420px;flex:none}
+  #readout{height:36px}
+}
+#hud .warn{color:#fbbf24;font-size:12px;white-space:normal}
+#hud{min-height:178px}
+.ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ctl label{color:var(--muted);font-size:12px}
+.ctl output{font:12px ui-monospace,monospace;min-width:30px}
+.act{border-color:rgba(186,85,211,.45)}
+button:disabled{opacity:.4;cursor:default}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+dialog{margin:auto;width:min(760px,92vw);background:#151a26;color:var(--ink);border:1px solid var(--orchid);border-radius:14px;padding:14px}
+dialog::backdrop{background:rgba(5,7,12,.7)}
+textarea{width:100%;height:55vh;background:var(--bg);color:var(--ink);border:1px solid var(--slate);border-radius:8px;padding:10px;font:12px/1.5 ui-monospace,monospace;margin:8px 0;white-space:pre}
+</style>
+</head>
+<body>
+<main>
+  <section aria-label="Matrix mechanics">
+    <div class="card" id="hud">
+      <div class="title" id="hudTitle"></div>
+      <div class="row" id="eqState"></div>
+      <div class="row" id="eqCoef"></div>
+      <div class="row" id="eqExp"></div>
+      <div class="row" id="eqUnc"></div>
+      <div class="row warn" id="warn" role="status"></div>
+    </div>
+    <div class="card grow" id="matrixCard">
+      <div class="tabs" id="opTabs"></div>
+      <div class="wrap"><canvas id="matrix" aria-label="Operator matrix heatmap and state vectors"></canvas></div>
+      <div id="readout"></div>
+      <div class="ctl" id="actions"></div>
+    </div>
+    <div class="card" id="bars"><div class="title">|cₙ|²  ·  ‖ψ‖ = <span id="norm"></span></div><div class="wrap" style="height:84px"><canvas id="prob" aria-label="Fock state probabilities"></canvas></div></div>
+  </section>
+  <section aria-label="Physical space">
+    <div class="card grow" id="wellCard">
+      <div class="head">
+        <div class="title">Position space · ħ = m = ω = 1</div>
+        <div class="ctl" id="views"></div>
+      </div>
+      <div class="wrap"><canvas id="well" aria-label="Potential well and wavefunction"></canvas></div>
+    </div>
+  </section>
+</main>
+<footer class="card">
+  <div class="group" id="presets"></div>
+  <div class="ctl">
+    <span class="ctl"><label for="alpha">α</label><input id="alpha" type="range" min="0" max="2.5" step="0.1" value="1.2"><output id="alphaOut"></output></span>
+    <span class="ctl"><label for="size">N</label><input id="size" type="range" min="4" max="12" step="1" value="8"><output id="sizeOut"></output></span>
+  </div>
+  <div class="ctl">
+    <button id="play">Pause</button><button id="reset">Reset t</button>
+    <label for="speed">speed</label><input id="speed" type="range" min="0" max="3" step="0.1" value="1">
+    <output id="clock" style="min-width:74px"></output>
+    <button id="manim" class="act">Copy Manim Code</button>
+  </div>
+</footer>
+<dialog id="dlg">
+  <strong>Manim script</strong> <span id="copyMsg" style="color:var(--cyan)"></span>
+  <textarea id="code" readonly spellcheck="false" aria-label="Generated Manim script"></textarea>
+  <div class="ctl"><button id="copyBtn">Copy</button><button id="closeBtn">Close</button></div>
+</dialog>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+'use strict';
+const $ = id => document.getElementById(id);
+
+/* ==================================================================
+   1. FOCK-SPACE LINEAR ALGEBRA & HERMITE FUNCTIONS   (ħ = m = ω = 1)
+   ================================================================== */
+let N = 8;
+const C = (re = 0, im = 0) => ({re, im});
+const add = (a, b) => C(a.re + b.re, a.im + b.im);
+const mul = (a, b) => C(a.re*b.re - a.im*b.im, a.re*b.im + a.im*b.re);
+const scale = (a, k) => C(a.re*k, a.im*k);
+const abs2 = a => a.re*a.re + a.im*a.im;
+const phase = th => C(Math.cos(th), Math.sin(th));
+const norm2 = v => v.reduce((s, z) => s + abs2(z), 0);
+
+const aEl    = (m, n) => (n === m + 1 ? Math.sqrt(n) : 0);      // annihilation
+const adagEl = (m, n) => (m === n + 1 ? Math.sqrt(n + 1) : 0);  // creation
+const OPERATORS = {
+  a:    {label:'â',  f:(m,n) => C(aEl(m,n))},
+  adag: {label:'â†', f:(m,n) => C(adagEl(m,n))},
+  x:    {label:'x̂',  f:(m,n) => C((aEl(m,n) + adagEl(m,n)) / Math.SQRT2)},
+  p:    {label:'p̂',  f:(m,n) => C(0, (adagEl(m,n) - aEl(m,n)) / Math.SQRT2)},
+  H:    {label:'Ĥ',  f:(m,n) => C(m === n ? n + 0.5 : 0)}
+};
+const build = f => Array.from({length:N}, (_, m) => Array.from({length:N}, (_, n) => f(m, n)));
+const matVec = (M, v) => M.map(row => row.reduce((s, z, n) => add(s, mul(z, v[n])), C()));
+
+// c_n(t) = c_n(0) e^{-i(n+1/2)t}
+const evolve = (c, t) => c.map((z, n) => mul(z, phase(-(n + .5)*t)));
+const unit = v => { const s = Math.sqrt(norm2(v)); return s > 1e-12 ? v.map(z => scale(z, 1/s)) : v; };
+
+/* <x>, <p>, <H>, dx, dp of a NORMALIZED vector. x|psi> and p|psi> are formed in
+   N+1 dimensions so truncation does not corrupt <x^2> and <p^2>.              */
+function expectations(psi) {
+  const get = n => (n >= 0 && n < N ? psi[n] : C());
+  let x = 0, p = 0, x2 = 0, p2 = 0, H = 0;
+  for (let m = 0; m <= N; m++) {
+    const low = scale(get(m+1), Math.sqrt(m+1)), up = scale(get(m-1), Math.sqrt(m)); // a|ψ>, a†|ψ>
+    const X = scale(add(low, up), Math.SQRT1_2);
+    const P = C((low.im - up.im)*Math.SQRT1_2, (up.re - low.re)*Math.SQRT1_2);
+    const v = get(m);
+    x += v.re*X.re + v.im*X.im;  p += v.re*P.re + v.im*P.im;
+    x2 += abs2(X);               p2 += abs2(P);
+    H += (m + .5)*abs2(v);
+  }
+  return {x, p, H, dx: Math.sqrt(Math.max(0, x2 - x*x)), dp: Math.sqrt(Math.max(0, p2 - p*p))};
+}
+
+// Orthonormal Hermite functions via the stable three-term recurrence
+const NX = 440;
+let XMAX, xs, PHI;
+function buildBasis() {
+  XMAX = Math.max(5.2, Math.sqrt(2*N - 1) + 2);
+  xs = Array.from({length:NX}, (_, i) => -XMAX + 2*XMAX*i/(NX-1));
+  PHI = xs.map(x => {
+    const f = [Math.PI**-0.25 * Math.exp(-x*x/2)];
+    for (let n = 0; n < N-1; n++)
+      f.push(Math.sqrt(2/(n+1))*x*f[n] - (n ? Math.sqrt(n/(n+1))*f[n-1] : 0));
+    return f;
+  });
+}
+const wavefunction = psi => PHI.map(f => psi.reduce((s, z, n) => C(s.re + z.re*f[n], s.im + z.im*f[n]), C()));
+
+/* ---------- state presets ---------- */
+const basis = k => Array.from({length:N}, (_, n) => C(+(n === k)));
+function coherent(alpha) {                 // real α, truncated then renormalized
+  let term = 1;
+  return unit(Array.from({length:N}, (_, n) => { if (n) term *= alpha/Math.sqrt(n); return C(term); }));
+}
+function coherentTail(alpha) {             // probability lost to truncation
+  let term = Math.exp(-alpha*alpha), sum = term;
+  for (let n = 1; n < N; n++) { term *= alpha*alpha/n; sum += term; }
+  return Math.max(0, 1 - sum);
+}
+const PRESETS = {
+  g:     {label:'|0⟩', make:() => basis(0)},
+  e1:    {label:'|1⟩', make:() => basis(1)},
+  e2:    {label:'|2⟩', make:() => basis(2)},
+  e3:    {label:'|3⟩', make:() => basis(3)},
+  sup:   {label:'(|0⟩+|1⟩)/√2', make:() => unit(basis(0).map((z,n) => add(z, basis(1)[n])))},
+  coh:   {label:'coherent |α⟩', make:() => coherent(alpha)}
+};
+
+/* ==================================================================
+   APPLICATION STATE
+   ================================================================== */
+let alpha = 1.2, preset = 'coh', state, shown, t = 0, playing = true;
+let tab = 'rho', view = 'prob', anim = null, hover = null, hits = [], note = '', lastApplied = 'x', lastHud = -1e9;
+const STEP = () => Math.min(220, 1500/N);        // ms per matrix row
+
+/* ==================================================================
+   Canvas helpers
+   ================================================================== */
+function fit(cv) {
+  const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  const w = Math.round(r.width*d), h = Math.round(r.height*d);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const g = cv.getContext('2d');
+  g.setTransform(d,0,0,d,0,0); g.clearRect(0,0,r.width,r.height);
+  return {g, w:r.width, h:r.height};
+}
+const FONT = 'KaTeX_Main, Georgia, serif';
+const mix = k => `rgb(${75+111*k|0},${85*k|0},${130+81*k|0})`;    // indigo -> orchid
+const SUB = n => String(n).replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[d]);
+const fmt = z => {
+  const re = Math.abs(z.re) < 5e-4 ? 0 : z.re, im = Math.abs(z.im) < 5e-4 ? 0 : z.im;
+  if (!im) return re.toFixed(3);
+  if (!re) return im.toFixed(3) + 'i';
+  return re.toFixed(3) + (im < 0 ? ' − ' : ' + ') + Math.abs(im).toFixed(3) + 'i';
+};
+
+/* ==================================================================
+   2. MATRIX HEATMAP RENDERER   (M · c = Mc)
+   ================================================================== */
+function cell(g, x, y, s, z, max, lit) {
+  const mag = Math.sqrt(abs2(z)), k = Math.min(1, mag/max);
+  g.fillStyle = 'rgba(42,50,66,.35)'; g.fillRect(x+1, y+1, s-2, s-2);
+  if (mag > 1e-3) {
+    g.globalAlpha = .2 + .8*k; g.fillStyle = mix(k); g.fillRect(x+1, y+1, s-2, s-2); g.globalAlpha = 1;
+    const th = Math.atan2(z.im, z.re), L = s*.28, cx = x + s/2, cy = y + (s > 34 ? s*.37 : s/2);
+    g.strokeStyle = `rgba(255,255,255,${.3+.65*k})`; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + L*Math.cos(th), cy - L*Math.sin(th)); g.stroke();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, cy, 1.6, 0, 7); g.fill();
+    if (s > 34) { g.font = `11px ${FONT}`; g.textAlign = 'center'; g.fillText(mag.toFixed(2), x+s/2, y+s*.8); }
+  }
+  if (lit) { g.strokeStyle = '#38bdf8'; g.lineWidth = 2; g.strokeRect(x+1, y+1, s-2, s-2); }
+}
+const maxAbs = list => Math.max(1e-9, ...list.map(z => Math.sqrt(abs2(z))));
+
+function drawMatrix(psi) {
+  const {g,w,h} = fit($('matrix'));
+  const rho = tab === 'rho';
+  const M = rho ? build((m,n) => mul(psi[m], C(psi[n].re, -psi[n].im))) : build(OPERATORS[tab].f);
+  const cols = rho ? N : N + 3.3;                      // matrix, gap, c, gap, Mc
+  const s = Math.max(1, Math.min((w - 34)/cols, (h - 24)/N));
+  const ox = 28 + (w - 34 - s*cols)/2, oy = 20;
+  const out = rho ? null : matVec(M, psi);
+  const row = anim ? Math.min(N-1, Math.floor(anim.elapsed/STEP())) : -1;
+  hits = [];
+  const put = (cx, cy, z, max, label, lit) => {
+    const isHover = hover && hover.x >= cx && hover.x < cx+s && hover.y >= cy && hover.y < cy+s;
+    cell(g, cx, cy, s, z, max, lit || isHover);
+    hits.push({x:cx, y:cy, s, text:`${label} = ${fmt(z)}`});
+  };
+  const header = (text, cx, cy) => {
+    g.font = `${Math.min(12, s*.55)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#8b95a9'; g.fillText(text, cx, cy);
+  };
+  for (let k = 0; k < N; k++) { header(`|${k}⟩`, ox + (k+.5)*s, oy - 10); header(`⟨${k}|`, ox - 15, oy + (k+.5)*s); }
+
+  const maxM = maxAbs(M.flat());
+  M.forEach((r, m) => r.forEach((z, n) => {
+    const active = m === row && abs2(z) > 1e-9;
+    put(ox + n*s, oy + m*s, z, maxM, rho ? `ρ[${m},${n}]` : `⟨${m}| ${OPERATORS[tab].label} |${n}⟩`, active);
+  }));
+  if (rho) return;
+
+  const vx = ox + (N + .8)*s, ux = vx + 2.5*s - s;     // input and output columns
+  header('c', vx + s/2, oy - 10); header(OPERATORS[tab].label + 'c', ux + s/2, oy - 10);
+  header('·', vx - .4*s, oy + N*s/2); header('=', (vx + s + ux)/2, oy + N*s/2);
+  const maxIn = maxAbs(psi), maxOut = maxAbs(out);
+  psi.forEach((z, n) => put(vx, oy + n*s, z, maxIn, `c[${n}]`, row >= 0 && abs2(M[row][n]) > 1e-9));
+  out.forEach((z, m) => {
+    const pending = anim && m > row;
+    put(ux, oy + m*s, pending ? C() : z, maxOut, `(${OPERATORS[tab].label}c)[${m}]`, m === row);
+  });
+  if (row >= 0) {                                       // row sweep outline
+    g.strokeStyle = 'rgba(56,189,248,.8)'; g.lineWidth = 1.5; g.strokeRect(ox, oy + row*s, N*s, s);
+  }
+}
+$('matrix').addEventListener('pointermove', e => {
+  const r = e.target.getBoundingClientRect(); hover = {x:e.clientX - r.left, y:e.clientY - r.top};
+});
+$('matrix').addEventListener('pointerleave', () => hover = null);
+
+/* ==================================================================
+   3. WAVEFUNCTION & POTENTIAL WELL PLOTTER
+   ================================================================== */
+function drawProb() {
+  const {g,w,h} = fit($('prob'));
+  const bw = w/N, base = h - 15, top = Math.max(1, ...shown);
+  g.font = `11px ${FONT}`; g.textAlign = 'center';
+  shown.forEach((p, n) => {
+    const bh = p/top*(base - 13);
+    g.fillStyle = '#4B0082'; g.fillRect(n*bw + bw*.2, base - bh, bw*.6, bh);
+    g.fillStyle = '#BA55D3'; g.fillRect(n*bw + bw*.2, base - bh, bw*.6, Math.min(2, bh));
+    g.fillStyle = '#e8eaf0'; if (p > .005) g.fillText(p.toFixed(2), (n+.5)*bw, base - bh - 3);
+    g.fillStyle = '#8b95a9'; g.fillText(`|${n}⟩`, (n+.5)*bw, h - 2);
+  });
+}
+
+const hue = z => `hsl(${(Math.atan2(z.im, z.re)*180/Math.PI + 360) % 360},75%,62%)`;
+
+function drawWell(psi, ex, empty) {
+  const {g,w,h} = fit($('well'));
+  const L = 30, R = w < 480 ? 50 : 64, T = 8, B = 26;
+  const EMIN = -1.7, EMAX = N + 1.8, unitE = EMAX/9.8;
+  const X = x => L + (x + XMAX)/(2*XMAX)*(w - L - R);
+  const Y = E => h - B - (E - EMIN)/(EMAX - EMIN)*(h - T - B);
+  const line = (x1,y1,x2,y2) => { g.beginPath(); g.moveTo(x1,y1); g.lineTo(x2,y2); g.stroke(); };
+  const path = (ys, start = true) => ys.forEach((y,i) => (i || !start) ? g.lineTo(X(xs[i]), y) : g.moveTo(X(xs[i]), y));
+
+  g.font = `12px ${FONT}`; g.lineWidth = 1; g.textBaseline = 'alphabetic';
+  g.strokeStyle = 'rgba(139,149,169,.12)'; g.fillStyle = '#8b95a9'; g.textAlign = 'center';
+  for (let x = -Math.floor(XMAX); x <= XMAX; x++) { line(X(x), Y(EMIN), X(x), T); g.fillText(x, X(x), h - 10); }
+  g.fillText('x', w - R + 14, h - 10); g.textAlign = 'left'; g.fillText('E', 4, T + 12);
+
+  for (let n = 0; n < N; n++) {
+    const E = n + .5, a = Math.sqrt(2*E);
+    g.strokeStyle = 'rgba(56,189,248,.13)'; g.setLineDash([3,5]); line(X(-XMAX), Y(E), X(XMAX), Y(E));
+    g.setLineDash([]); g.strokeStyle = 'rgba(56,189,248,.65)'; line(X(-a), Y(E), X(a), Y(E));
+    g.fillStyle = '#38bdf8'; g.fillText(`E${SUB(n)} = ${E}`, w - R + 6, Y(E) + 4);
+  }
+  g.strokeStyle = '#38bdf8'; g.lineWidth = 2.5; g.shadowColor = '#38bdf8'; g.shadowBlur = 10;
+  g.beginPath();
+  xs.filter(x => x*x/2 <= EMAX).forEach((x,i) => i ? g.lineTo(X(x), Y(x*x/2)) : g.moveTo(X(x), Y(x*x/2)));
+  g.stroke(); g.shadowBlur = 0;
+
+  if (empty) {
+    g.fillStyle = '#fbbf24'; g.textAlign = 'center'; g.font = `16px ${FONT}`;
+    g.fillText('zero vector: there is no state to plot', X(0), Y(EMAX*.6));
+    return;
+  }
+  const base = Y(ex.H), close = () => { g.lineTo(X(XMAX), base); g.lineTo(X(-XMAX), base); g.closePath(); };
+  const glow = color => { g.strokeStyle = color; g.shadowColor = color; g.shadowBlur = 12; g.lineWidth = 2; g.stroke(); g.shadowBlur = 0; };
+
+  if (view === 'prob') {
+    const ys = psi.map(z => Y(ex.H + 4.2*unitE*abs2(z)));
+    const grad = g.createLinearGradient(0, Y(ex.H + 2.6*unitE), 0, base);
+    grad.addColorStop(0, 'rgba(186,85,211,.7)'); grad.addColorStop(1, 'rgba(75,0,130,.35)');
+    g.beginPath(); path(ys); close(); g.fillStyle = grad; g.fill();
+    g.beginPath(); path(ys); glow('#BA55D3');
+  } else if (view === 'reim') {
+    const k = 2.3*unitE;
+    g.strokeStyle = 'rgba(232,234,240,.3)'; line(X(-XMAX), base, X(XMAX), base);
+    g.beginPath(); path(psi.map(z => Y(ex.H + k*z.re))); glow('#BA55D3');
+    g.setLineDash([7,4]); g.beginPath(); path(psi.map(z => Y(ex.H + k*z.im))); glow('#8b7cf6'); g.setLineDash([]);
+    g.textAlign = 'left'; g.font = `13px ${FONT}`;
+    g.fillStyle = '#BA55D3'; g.fillText('— Re ψ', L + 8, T + 30);
+    g.fillStyle = '#8b7cf6'; g.fillText('- - Im ψ', L + 8, T + 47);
+  } else {
+    const ys = psi.map(z => Y(ex.H + 2.3*unitE*Math.sqrt(abs2(z))));
+    for (let i = 0; i < NX-1; i++) {
+      g.fillStyle = g.strokeStyle = hue(psi[i]); g.globalAlpha = .75;
+      g.beginPath(); g.moveTo(X(xs[i]), base); g.lineTo(X(xs[i]), ys[i]);
+      g.lineTo(X(xs[i+1]) + .6, ys[i+1]); g.lineTo(X(xs[i+1]) + .6, base); g.fill();
+    }
+    g.globalAlpha = 1; g.beginPath(); path(ys); glow('#e8eaf0');
+    for (let d = 0; d < 360; d += 6) {                  // phase legend wheel
+      g.strokeStyle = `hsl(${d},75%,62%)`; g.lineWidth = 6;
+      g.beginPath(); g.arc(L + 34, T + 46, 15, -d*Math.PI/180, -(d+7)*Math.PI/180, true); g.stroke();
+    }
+    g.fillStyle = '#8b95a9'; g.textAlign = 'left'; g.fillText('arg ψ (0 → right)', L + 58, T + 50);
+  }
+  g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1; g.setLineDash([4,4]);
+  line(X(ex.x), Y(0), X(ex.x), base); g.setLineDash([]);
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(X(ex.x), base, 4, 0, 7); g.fill();
+  g.textAlign = 'center'; g.font = `13px ${FONT}`; g.fillText('⟨x⟩', X(ex.x), base + 17);
+}
+
+/* ==================================================================
+   KaTeX HUD
+   ================================================================== */
+function tex(id, src) {
+  const el = $(id);
+  if (window.katex) katex.render(src, el, {throwOnError:false, strict:false});
+  else el.textContent = src;
+}
+const num = v => (Math.abs(v) < 5e-4 ? 0 : v).toFixed(3);
+function coefTex(z) {
+  const re = Math.abs(z.re) < 5e-3 ? 0 : z.re, im = Math.abs(z.im) < 5e-3 ? 0 : z.im;
+  if (!im) return re.toFixed(2);
+  if (!re) return im.toFixed(2) + 'i';
+  return `(${re.toFixed(2)}${im < 0 ? '-' : '+'}${Math.abs(im).toFixed(2)}i)`;
+}
+function updateStaticHUD() {
+  $('hudTitle').textContent = `Matrix Mechanics · Fock space (N = ${N})`;
+  tex('eqState', String.raw`|\psi(t)\rangle=\sum_{n=0}^{${N-1}}c_n\,e^{-i(n+\frac12)\omega t}\,|n\rangle`);
+  const terms = state.map((z,n) => [z,n]).filter(([z]) => abs2(z) > 1e-4);
+  tex('eqCoef', terms.length
+    ? String.raw`c_n:\;` + terms.slice(0,4).map(([z,n]) => `${coefTex(z)}\\,|${n}\\rangle`).join('+').replaceAll('+-','-') + (terms.length > 4 ? '+\\cdots' : '')
+    : String.raw`c_n=0\ \text{for all }n`);
+  const tail = preset === 'coh' ? coherentTail(alpha) : 0;
+  $('warn').textContent = note || (tail > 1e-3
+    ? `Truncation: N = ${N} drops ${(100*tail).toFixed(1)}% of this coherent state. Raise N or lower α.` : '');
+}
+function updateLiveHUD(e, empty) {
+  if (empty) { tex('eqExp', String.raw`\langle H\rangle,\ \langle x\rangle,\ \langle p\rangle\ \text{undefined}`); tex('eqUnc', ''); return; }
+  tex('eqExp', String.raw`\langle H\rangle=${num(e.H)}\,\hbar\omega\quad\langle x\rangle=${num(e.x)}\quad\langle p\rangle=${num(e.p)}`);
+  const u = e.dx*e.dp, min = Math.abs(u - .5) < .005;
+  tex('eqUnc', String.raw`\Delta x\,\Delta p=${u.toFixed(3)}\,\hbar` + (min ? String.raw`\;\approx\tfrac{\hbar}{2}\;\text{(minimum)}` : String.raw`\;>\tfrac{\hbar}{2}`));
+  $('eqUnc').classList.toggle('min', min);
+}
+
+/* ==================================================================
+   4. UI CONTROLS & OPERATOR ACTIONS
+   ================================================================== */
+const refresh = () => { updateStaticHUD(); lastHud = -1e9; };
+function cancelAnim() { anim = null; document.querySelectorAll('#actions button').forEach(b => b.disabled = false); }
+function mark(box, key) {
+  [...box.children].forEach(b => { const on = b.dataset.key === key; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+}
+function group(box, entries, onPick) {
+  entries.forEach(([key, label]) => {
+    const b = document.createElement('button');
+    b.textContent = label; b.dataset.key = key; b.onclick = () => onPick(key);
+    box.appendChild(b);
+  });
+}
+function setTab(key)    { cancelAnim(); tab = key; mark($('opTabs'), key); }
+function setView(key)   { view = key; mark($('views'), key); }
+function setPreset(key) {
+  cancelAnim(); preset = key; state = PRESETS[key].make(); t = 0; note = '';
+  mark($('presets'), key); refresh();
+}
+function setSize(n) {
+  cancelAnim(); N = n; $('sizeOut').textContent = n; buildBasis();
+  let msg = '';
+  if (preset) state = PRESETS[preset].make();
+  else {                                   // keep a custom state, padded or cut
+    const lost = norm2(state.slice(N));
+    state = Array.from({length:N}, (_, k) => state[k] || C());
+    if (lost > 1e-6) msg = `Shrinking the basis discarded ${lost.toFixed(3)} of ‖ψ‖².`;
+  }
+  note = msg; shown = state.map(abs2); refresh();
+}
+
+function apply(key) {
+  if (anim) return;
+  setTab(key); lastApplied = key;
+  anim = {key, elapsed: 0};
+  document.querySelectorAll('#actions button').forEach(b => b.disabled = true);
+}
+function commit() {
+  const key = anim.key, psi = evolve(state, t), out = matVec(build(OPERATORS[key].f), psi);
+  // weight that leaves the truncated basis through |N>
+  const lost = key === 'adag' ? N*abs2(psi[N-1]) : key === 'x' ? N*abs2(psi[N-1])/2 : 0;
+  state = out; t = 0; preset = null; mark($('presets'), null);     // result is the new t = 0 state
+  const n2 = norm2(state);
+  note = n2 < 1e-12 ? (lost > 1e-6 ? `Truncation: all of the result went to |${N}⟩, outside the basis. Raise N or pick a preset.`
+                          : key === 'a' ? 'â|0⟩ = 0. The ground state cannot be lowered. Pick a preset to start again.'
+                          : 'The result is the zero vector. Pick a preset to start again.')
+       : lost > 1e-6 ? `Truncation: ${lost.toFixed(3)} of ‖ψ‖² went to |${N}⟩, outside the basis.`
+       : Math.abs(n2 - 1) > 1e-6 ? 'State is not normalized. Expectation values use ψ/‖ψ‖.' : '';
+  if (n2 < 1e-12) state = state.map(() => C());
+  cancelAnim(); refresh();
+}
+function normalizeState() {
+  if (norm2(state) < 1e-12) { note = 'The zero vector cannot be normalized.'; }
+  else { state = unit(state); note = ''; }
+  refresh();
+}
+
+group($('opTabs'), [['rho','ρ(t)'], ...Object.entries(OPERATORS).map(([k,o]) => [k, o.label])], setTab);
+group($('views'), [['prob','|ψ|²'], ['reim','Re / Im'], ['phase','|ψ| + phase']], setView);
+group($('presets'), Object.entries(PRESETS).map(([k,p]) => [k, p.label]), setPreset);
+[['Apply â† (Raise)', () => apply('adag')], ['Apply â (Lower)', () => apply('a')],
+ ['Apply x̂', () => apply('x')], ['Normalize', normalizeState]].forEach(([label, fn]) => {
+  const b = document.createElement('button');
+  b.textContent = label; b.className = 'act'; b.onclick = fn; $('actions').appendChild(b);
+});
+$('alpha').oninput = e => { alpha = +e.target.value; $('alphaOut').textContent = alpha.toFixed(1); setPreset('coh'); };
+$('size').oninput  = e => setSize(+e.target.value);
+const setPlaying = v => { playing = v; $('play').textContent = v ? 'Pause' : 'Play'; };
+$('play').onclick  = () => setPlaying(!playing);
+$('reset').onclick = () => { t = 0; lastHud = -1e9; };
+
+/* ==================================================================
+   MANIM EXPORT
+   ================================================================== */
+function manimScript() {
+  const key = tab === 'rho' ? lastApplied : tab;
+  const py = v => (Math.abs(v) < 1e-12 ? 0 : v).toFixed(8);
+  const coeffs = evolve(state, t).map(z => `    complex(${py(z.re)}, ${py(z.im)}),`).join('\n');
+  const names = {a:String.raw`\hat{a}`, adag:String.raw`\hat{a}^{\dagger}`, x:String.raw`\hat{x}`, p:String.raw`\hat{p}`, H:String.raw`\hat{H}`};
+  return `"""Matrix mechanics of the harmonic oscillator (hbar = m = omega = 1).
+
+State exported at omega*t = ${t.toFixed(3)} with N = ${N}.
+Needs Manim Community and a LaTeX install.
+Render:  manim -pqh qho_scene.py LadderScene
+"""
+from manim import *
+import numpy as np
+
+N = ${N}
+C = np.array([
+${coeffs}
+])
+OP_TEX = r"${names[key]}"
+
+a = np.diag(np.sqrt(np.arange(1, N)), 1)
+adag = a.T
+OP = ${ {a:'a', adag:'adag', x:'(a + adag) / np.sqrt(2)', p:'1j * (adag - a) / np.sqrt(2)', H:'adag @ a + 0.5 * np.eye(N)'}[key] }
+
+BG, INDIGO, ORCHID, CYAN = "#0e1117", "#4B0082", "#BA55D3", "#38bdf8"
+
+
+def fmt(z):
+    re, im = (0.0 if abs(v) < 5e-3 else v for v in (z.real, z.imag))
+    if im == 0:
+        return "0" if re == 0 else f"{re:.2f}"
+    if re == 0:
+        return f"{im:.2f}i"
+    return f"{re:.2f}{im:+.2f}i"
+
+
+def probabilities(v):
+    total = np.vdot(v, v).real
+    return np.abs(v) ** 2 / total if total > 1e-12 else np.zeros(N)
+
+
+class LadderScene(Scene):
+    def construct(self):
+        self.camera.background_color = BG
+        out = OP @ C
+
+        title = MathTex(OP_TEX, r"|\\psi\\rangle", color=ORCHID).to_edge(UP)
+        matrix = Matrix([[fmt(z) for z in row] for row in OP], h_buff=1.5)
+        vec_in = Matrix([[fmt(z)] for z in C], h_buff=1.5)
+        vec_out = Matrix([[fmt(z)] for z in out], h_buff=1.5)
+        equation = VGroup(matrix, vec_in, MathTex("="), vec_out).arrange(RIGHT, buff=0.3)
+        equation.scale_to_fit_height(5.8)
+        if equation.width > 13:
+            equation.scale_to_fit_width(13)
+        equation.next_to(title, DOWN, buff=0.35)
+
+        entries_out = vec_out.get_entries()
+        self.play(Write(title))
+        self.play(FadeIn(matrix), FadeIn(vec_in), FadeIn(equation[2]), FadeIn(vec_out.get_brackets()))
+        for m in range(N):
+            row_box = SurroundingRectangle(matrix.get_rows()[m], color=CYAN, buff=0.06)
+            used = [n for n in range(N) if abs(OP[m, n]) > 1e-9]
+            picks = VGroup(*[SurroundingRectangle(vec_in.get_entries()[n], color=ORCHID, buff=0.05) for n in used])
+            self.play(Create(row_box), Create(picks), run_time=0.3)
+            self.play(FadeIn(entries_out[m], shift=LEFT * 0.2), run_time=0.3)
+            self.play(FadeOut(row_box), FadeOut(picks), run_time=0.15)
+        self.wait()
+        self.play(*[FadeOut(mob) for mob in list(self.mobjects)])
+        self.show_distribution(out)
+
+    def show_distribution(self, out):
+        """|c_n|^2 on the energy ladder E_n = n + 1/2, before and after the operator."""
+        before, after = probabilities(C), probabilities(out)
+        gap, width = min(0.62, 6.0 / N), 7.0
+        base = np.array([-3.0, -3.3, 0.0])
+
+        def bar(n, p):
+            r = Rectangle(width=max(p * width, 0.001), height=gap * 0.55,
+                          stroke_color=ORCHID, stroke_width=2, fill_color=INDIGO, fill_opacity=0.9)
+            return r.move_to(base + UP * (n + 0.5) * gap, aligned_edge=LEFT)
+
+        labels = VGroup(*[
+            MathTex(rf"E_{{{n}}}={n + 0.5}", color=CYAN).scale(0.6)
+            .next_to(base + UP * (n + 0.5) * gap, LEFT, buff=0.3)
+            for n in range(N)
+        ])
+        axis = Line(base, base + UP * N * gap, color=GREY)
+        heading = MathTex(r"P(E_n)=|c_n|^2\\\\ \\text{(normalized)}").scale(0.8).to_edge(UP, buff=0.3)
+        bars = VGroup(*[bar(n, p) for n, p in enumerate(before)])
+
+        def values(ps):
+            return VGroup(*[
+                DecimalNumber(p, num_decimal_places=2).scale(0.5).next_to(bar(n, p), RIGHT, buff=0.15)
+                for n, p in enumerate(ps)
+            ])
+
+        shown = values(before)
+        tag = MathTex(r"|\\psi\\rangle", color=ORCHID).to_corner(UR)
+        self.play(FadeIn(heading), Create(axis), FadeIn(labels))
+        self.play(LaggedStart(*[GrowFromEdge(b, LEFT) for b in bars], lag_ratio=0.08), FadeIn(shown), FadeIn(tag))
+        self.wait()
+        self.play(
+            *[Transform(bars[n], bar(n, p)) for n, p in enumerate(after)],
+            FadeOut(shown), FadeIn(values(after)),
+            Transform(tag, MathTex(OP_TEX, r"|\\psi\\rangle", color=ORCHID).to_corner(UR)),
+            run_time=2,
+        )
+        self.wait(2)
+`;
+}
+async function copyCode() {
+  const area = $('code');
+  try { await navigator.clipboard.writeText(area.value); $('copyMsg').textContent = 'copied to clipboard'; }
+  catch { area.select(); $('copyMsg').textContent = 'press Ctrl/⌘ + C to copy'; }
+}
+$('manim').onclick = () => { $('code').value = manimScript(); $('copyMsg').textContent = ''; $('dlg').showModal(); copyCode(); };
+$('copyBtn').onclick = copyCode;
+$('closeBtn').onclick = () => $('dlg').close();
+
+/* ==================================================================
+   5. ANIMATION LOOP
+   ================================================================== */
+let prev = performance.now();
+function frame(now) {
+  const dt = Math.max(0, Math.min(.05, (now - prev)/1000)); prev = now;
+  if (anim) {                                          // time is frozen while M·c runs
+    anim.elapsed += dt*1000;
+    if (anim.elapsed > N*STEP() + 450) commit();
+  } else if (playing) t += dt * +$('speed').value;
+
+  const raw = evolve(state, t), n2 = norm2(raw), empty = n2 < 1e-12;
+  const psi = unit(raw), ex = expectations(psi);
+  shown = state.map((z,n) => { const v = shown[n] || 0; return v + (abs2(z) - v)*Math.min(1, dt*8); });
+  drawMatrix(raw); drawProb(); drawWell(wavefunction(psi), ex, empty);
+  if (now - lastHud > 100) { updateLiveHUD(ex, empty); lastHud = now; }
+  $('norm').textContent = Math.sqrt(n2).toFixed(3);
+  const hit = hover && hits.find(c => hover.x >= c.x && hover.x < c.x + c.s && hover.y >= c.y && hover.y < c.y + c.s);
+  $('readout').textContent = hit ? hit.text : 'colour = magnitude · needle = phase · hover a cell';
+  $('clock').textContent = `ωt = ${t.toFixed(2)}`;
+  requestAnimationFrame(frame);
+}
+
+$('alphaOut').textContent = alpha.toFixed(1); $('sizeOut').textContent = N;
+buildBasis(); setTab('rho'); setView('prob'); setPreset('coh');
+shown = state.map(abs2);
+if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) setPlaying(false);
+requestAnimationFrame(frame);
+});
+</script>
+</body>
+</html>
